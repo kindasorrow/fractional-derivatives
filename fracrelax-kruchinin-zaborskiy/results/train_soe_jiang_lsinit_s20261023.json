@@ -11,7 +11,7 @@
   "wd": 0.0,
   "seed": 20261023,
   "train_L": 1000,
-  "train_time_s": 148.4463279247284,
+  "train_time_s": 141.75583004951477,
   "train_peak_mem_MiB": 50.7490234375,
   "best_step": 0,
   "best_val_rel_l2_med": 0.0002260506444144994,

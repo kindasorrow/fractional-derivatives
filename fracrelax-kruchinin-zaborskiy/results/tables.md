@@ -6,9 +6,9 @@
 
 | model | knows T=100? | params | seeds | L=1000 | L=2000 | L=4000 | L=7000 | L=10000 | unseen a |
 |---|---|---|---|---|---|---|---|---|---|
-| Transformer (RoPE) | no | 76,577 | 3 | 2.58e-02 ± 3.4e-03 | 5.65e-01 ± 7.1e-02 | 7.97e-01 ± 3.2e-02 | 8.72e-01 ± 2.6e-02 | 9.30e-01 ± 2.8e-02 | 9.03e-01 ± 1.5e-02 |
-| Transformer (NoPE) | no | 76,577 | 1 | 1.82e-01 | 2.47e-01 | 3.20e-01 | 4.12e-01 | 4.07e-01 | 3.87e-01 |
-| Transformer (ALiBi) | no | 76,577 | 1 | 3.67e-02 | 4.39e-02 | 4.63e-02 | 5.33e-02 | 5.38e-02 | 4.59e-02 |
+| Transformer (RoPE) | no | 76,577 | 3 | 2.51e-02 ± 2.4e-03 | 6.03e-01 ± 6.4e-02 | 8.20e-01 ± 5.6e-02 | 9.04e-01 ± 5.3e-02 | 9.39e-01 ± 4.2e-02 | 9.36e-01 ± 5.9e-02 |
+| Transformer (NoPE) | no | 76,577 | 1 | 1.88e-01 | 2.44e-01 | 3.29e-01 | 4.14e-01 | 4.23e-01 | 4.35e-01 |
+| Transformer (ALiBi) | no | 76,577 | 1 | 3.50e-02 | 4.29e-02 | 4.93e-02 | 5.41e-02 | 5.00e-02 | 4.64e-02 |
 | S4D (deep, 2 blocks) | no | 68,129 | 3 | 1.65e-03 ± 2.2e-04 | 3.06e-03 ± 2.4e-04 | 9.21e-03 ± 2.6e-03 | 1.82e-02 ± 8.2e-03 | 2.36e-02 ± 1.4e-02 | 2.50e-02 ± 1.0e-02 |
 | S4D-linear (log init) | no | 3,360 | 3 | 6.22e-04 ± 7.7e-06 | 1.78e-03 ± 4.3e-05 | 3.88e-03 ± 7.7e-06 | 5.41e-03 ± 4.8e-05 | 5.48e-03 ± 5.4e-05 | 1.09e-02 ± 1.8e-03 |
 | S4D-linear (linear init) | no | 3,360 | 1 | 8.94e-04 | 2.44e-03 | 4.06e-03 | 5.81e-03 | 5.51e-03 | 1.04e-02 |
@@ -33,9 +33,9 @@
 
 | model | median | len 1000-2999 | len 3000-5999 | len 6000-10000 |
 |---|---|---|---|---|
-| Transformer (RoPE) | 8.37e-01 | 5.72e-01 | 8.50e-01 | 8.78e-01 |
-| Transformer (NoPE) | 3.35e-01 | 2.03e-01 | 3.53e-01 | 4.25e-01 |
-| Transformer (ALiBi) | 4.73e-02 | 4.46e-02 | 4.72e-02 | 5.18e-02 |
+| Transformer (RoPE) | 7.92e-01 | 5.27e-01 | 7.94e-01 | 8.54e-01 |
+| Transformer (NoPE) | 3.36e-01 | 2.09e-01 | 3.42e-01 | 4.47e-01 |
+| Transformer (ALiBi) | 4.82e-02 | 4.57e-02 | 4.81e-02 | 5.34e-02 |
 | S4D (deep, 2 blocks) | 1.39e-02 | 3.48e-03 | 1.21e-02 | 2.89e-02 |
 | S4D-linear (log init) | 3.42e-03 | 1.36e-03 | 4.15e-03 | 4.39e-03 |
 | S4D-linear (linear init) | 3.64e-03 | 1.99e-03 | 4.46e-03 | 4.42e-03 |
@@ -56,23 +56,23 @@
 
 | model | ms @1k | ms @10k | time exp. | MiB @1k | MiB @10k | mem exp. | train s | train MiB |
 |---|---|---|---|---|---|---|---|---|
-| Transformer (RoPE) | 2.42e+00 | 1.64e+01 | 0.86 | 11.6 | 32.0 | 0.44 | 1126 | 316 |
-| Transformer (NoPE) | 2.01e+00 | 1.70e+01 | 0.94 | 11.1 | 26.6 | 0.38 | 1054 | 284 |
-| Transformer (ALiBi) † | 3.06e+00 | 7.26e+01 | 1.44 | 32.0 | 272.8 | 0.93 | 1560 | 323 |
-| S4D (deep, 2 blocks) | 2.53e+00 | 5.07e+00 | 0.32 | 42.0 | 64.4 | 0.16 | 377 | 317 |
-| S4D-linear (log init) | 9.71e-01 | 9.66e-01 | -0.03 | 9.6 | 14.1 | 0.16 | 151 | 50 |
-| S4D-linear (linear init) | 9.56e-01 | 9.36e-01 | 0.00 | 9.6 | 14.1 | 0.16 | 147 | 50 |
-| S4D-linear (single-scale init) | 9.77e-01 | 9.92e-01 | 0.04 | 9.6 | 14.1 | 0.16 | 157 | 50 |
-| S4D-linear (softplus rates) | 9.73e-01 | 8.41e-01 | -0.09 | 9.6 | 14.1 | 0.16 | 148 | 50 |
-| S4D-linear (trained at L=10000) | 9.77e-01 | 9.66e-01 | -0.02 | 9.6 | 14.1 | 0.16 | 74 | 130 |
-| S4D-linear (1-scale init, trained at L=10000) | 1.13e+00 | 9.28e-01 | -0.09 | 9.6 | 14.1 | 0.16 | 74 | 130 |
-| S4D-linear (log init, LS-initialised readout) | 1.20e+00 | 9.19e-01 | -0.11 | 9.6 | 14.1 | 0.16 | 157 | 50 |
-| S4D-linear (log init, LS-init, per-alpha readout) | 6.72e-01 | 7.76e-01 | 0.12 | 9.6 | 14.1 | 0.16 | 125 | 50 |
-| SOE / Jiang (fixed exponents) | 1.14e+00 | 8.56e-01 | -0.15 | 9.6 | 14.1 | 0.16 | 126 | 50 |
-| SOE / Jiang (per-alpha readout) | 6.70e-01 | 8.18e-01 | 0.05 | 9.6 | 14.1 | 0.16 | 99 | 50 |
-| SOE / Jiang, train-horizon band | 9.66e-01 | 8.51e-01 | -0.02 | 9.6 | 14.1 | 0.16 | 139 | 50 |
-| SOE / Jiang (LS-initialised readout) | 1.20e+00 | 9.68e-01 | -0.07 | 9.6 | 14.1 | 0.16 | 126 | 50 |
-| SOE / Jiang (LS-init, per-alpha readout) | 7.11e-01 | 6.02e-01 | 0.13 | 9.6 | 14.1 | 0.16 | 95 | 50 |
+| Transformer (RoPE) | 2.45e+00 | 1.52e+01 | 0.78 | 11.6 | 32.0 | 0.44 | 1200 | 316 |
+| Transformer (NoPE) | 1.55e+00 | 1.50e+01 | 1.02 | 11.1 | 26.6 | 0.38 | 1129 | 284 |
+| Transformer (ALiBi) † | 2.88e+00 | 6.45e+01 | 1.40 | 32.0 | 272.8 | 0.93 | 1575 | 323 |
+| S4D (deep, 2 blocks) | 2.96e+00 | 5.55e+00 | 0.30 | 42.0 | 64.4 | 0.16 | 424 | 317 |
+| S4D-linear (log init) | 9.91e-01 | 1.09e+00 | 0.01 | 9.6 | 14.1 | 0.16 | 176 | 50 |
+| S4D-linear (linear init) | 1.30e+00 | 1.34e+00 | -0.03 | 9.6 | 14.1 | 0.16 | 171 | 50 |
+| S4D-linear (single-scale init) | 1.07e+00 | 1.15e+00 | 0.02 | 9.6 | 14.1 | 0.16 | 176 | 50 |
+| S4D-linear (softplus rates) | 1.03e+00 | 1.10e+00 | -0.01 | 9.6 | 14.1 | 0.16 | 178 | 50 |
+| S4D-linear (trained at L=10000) | 1.06e+00 | 1.04e+00 | -0.01 | 9.6 | 14.1 | 0.16 | 87 | 130 |
+| S4D-linear (1-scale init, trained at L=10000) | 9.99e-01 | 9.60e-01 | -0.04 | 9.6 | 14.1 | 0.16 | 91 | 130 |
+| S4D-linear (log init, LS-initialised readout) | 9.94e-01 | 8.94e-01 | 0.00 | 9.6 | 14.1 | 0.16 | 179 | 50 |
+| S4D-linear (log init, LS-init, per-alpha readout) | 6.87e-01 | 7.30e-01 | 0.02 | 9.6 | 14.1 | 0.16 | 134 | 50 |
+| SOE / Jiang (fixed exponents) | 9.10e-01 | 9.49e-01 | 0.03 | 9.6 | 14.1 | 0.16 | 170 | 50 |
+| SOE / Jiang (per-alpha readout) | 9.15e-01 | 5.53e-01 | -0.16 | 9.6 | 14.1 | 0.16 | 124 | 50 |
+| SOE / Jiang, train-horizon band | 1.13e+00 | 9.73e-01 | -0.09 | 9.6 | 14.1 | 0.16 | 164 | 50 |
+| SOE / Jiang (LS-initialised readout) | 9.62e-01 | 1.04e+00 | -0.02 | 9.6 | 14.1 | 0.16 | 165 | 50 |
+| SOE / Jiang (LS-init, per-alpha readout) | 5.70e-01 | 6.78e-01 | 0.04 | 9.6 | 14.1 | 0.16 | 113 | 50 |
 
 
 † ALiBi bias is built per block of 512 queries (`models.alibi_attention`), so memory is O(H·512·L). Compute is still O(L²): that part is the method's.
@@ -82,23 +82,23 @@
 
 | L | L1 recursion [ms] | L1 via FFT [ms] | Jiang SOE recursion [ms] | SOE rel. L2 vs L1 |
 |---|---|---|---|---|
-| 1000 | 5.8 | 0.20 | 0.93 | 4.74e-11 |
-| 2000 | 12.0 | 0.38 | 1.05 | 6.49e-11 |
-| 4000 | 21.6 | 0.27 | 1.76 | 5.66e-11 |
-| 8000 | 47.3 | 0.56 | 3.01 | 3.33e-11 |
-| 16000 | 598.5 | 0.98 | 5.22 | 9.09e-11 |
-| 32000 | 2046.6 | 2.63 | 10.29 | 5.52e-11 |
-| 64000 | 4952.0 | 4.85 | 21.96 | 5.56e-10 |
-| **exponent** | **1.74** | **0.76** | **0.78** |  |
+| 1000 | 4.7 | 0.17 | 0.78 | 4.74e-11 |
+| 2000 | 9.6 | 0.18 | 1.05 | 6.49e-11 |
+| 4000 | 19.3 | 0.23 | 1.62 | 5.66e-11 |
+| 8000 | 40.8 | 0.41 | 2.73 | 3.33e-11 |
+| 16000 | 516.7 | 3.56 | 5.64 | 9.09e-11 |
+| 32000 | 1972.7 | 2.39 | 9.73 | 5.52e-11 |
+| 64000 | 4562.8 | 5.85 | 21.61 | 5.56e-10 |
+| **exponent** | **1.78** | **0.96** | **0.81** |  |
 
 
 ### Error at L=10000 by forcing family
 
 | model | white | ou | smooth | steps | bursts | chirp | ramp_noise | mix |
 |---|---|---|---|---|---|---|---|---|
-| Transformer (RoPE) | 1.01e+00 | 9.45e-01 | 9.95e-01 | 9.61e-01 | 8.61e-01 | 9.88e-01 | 7.69e-01 | 9.28e-01 |
-| Transformer (NoPE) | 7.03e-01 | 5.28e-01 | 4.64e-01 | 4.58e-01 | 7.13e-01 | 3.97e-01 | 1.72e-01 | 4.07e-01 |
-| Transformer (ALiBi) | 4.18e-02 | 3.60e-02 | 3.88e-02 | 7.97e-02 | 6.58e-02 | 1.68e-02 | 2.08e-01 | 5.62e-02 |
+| Transformer (RoPE) | 8.97e-01 | 9.21e-01 | 9.89e-01 | 9.45e-01 | 7.45e-01 | 9.30e-01 | 7.72e-01 | 9.06e-01 |
+| Transformer (NoPE) | 7.19e-01 | 5.50e-01 | 4.56e-01 | 4.80e-01 | 6.75e-01 | 4.40e-01 | 1.83e-01 | 4.45e-01 |
+| Transformer (ALiBi) | 4.24e-02 | 3.49e-02 | 4.25e-02 | 7.23e-02 | 7.51e-02 | 1.59e-02 | 1.91e-01 | 5.84e-02 |
 | S4D (deep, 2 blocks) | 5.72e-02 | 4.13e-02 | 3.02e-02 | 4.87e-02 | 1.21e-01 | 2.78e-02 | 3.13e-02 | 3.16e-02 |
 | S4D-linear (log init) | 3.34e-03 | 9.12e-03 | 5.98e-03 | 1.34e-02 | 3.79e-03 | 2.05e-03 | 3.40e-02 | 1.17e-02 |
 | S4D-linear (linear init) | 3.68e-03 | 9.62e-03 | 7.52e-03 | 1.40e-02 | 4.23e-03 | 2.80e-03 | 3.48e-02 | 1.10e-02 |
@@ -128,9 +128,12 @@ The worst alpha of the eight is shown. `cancellation` is the sum of |term| over 
 
 | run | rates | val at LS start | val after 2000 steps | grad norm at LS start | max rate drift |
 |---|---|---|---|---|---|
-| S4D band, rates learnable (shipped) | learnable | 2.74e-02 | 1.25e+03 | 5.19e+05 | 0.06 decades |
-| S4D band, rates frozen | frozen | 2.74e-02 | 1.04e-02 | 5.19e+05 | 0.00 decades |
-| Jiang band (rates fixed by construction) | frozen | 1.71e-07 | 4.03e-04 | 9.67e-07 | 0.00 decades |
+| S4D table-readout diagnostic, rates learnable | learnable | 2.74e-02 | 1.25e+03 | 5.19e+05 | 0.06 decades |
+| S4D table-readout diagnostic, rates frozen | frozen | 2.74e-02 | 1.04e-02 | 5.19e+05 | 0.00 decades |
+| Jiang table-readout control, rates fixed | frozen | 1.71e-07 | 4.03e-04 | 9.67e-07 | 0.00 decades |
+
+
+**S4D LS-init is a negative result.** Its log-spaced pole basis makes the weighted LS fit numerically unstable: the largest coefficient is 1.28e+07, the worst cancellation factor is 7.34e+08, and kernel error rises from 3.50e-04 in float64 to 5.88e-02 in float32. The actual MLP-readout run starts with validation error 9.03e+01, reaches 4.97e+04 by step 500 and 6.57e+05 by step 1000, and its best recorded validation error after 40,000 steps is 4.47e+01. Its L=10000 test error, 1.21e+02, is far above the 5.48e-03 of S4D without LS-init. The 2,000-step rate-dynamics control uses a per-alpha table readout to isolate pole learning: its initial gradient norm is 5.19e+05, and training with learnable rates raises validation error from 2.74e-02 to 1.25e+03 while freezing rates ends at 1.04e-02. These results do not support LS-init as an improvement for S4D.
 
 
 ### Learned relaxation rates vs Jiang's nodes

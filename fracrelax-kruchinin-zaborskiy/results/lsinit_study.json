@@ -424,7 +424,7 @@
      "loss": 238156000.0
     }
    ],
-   "label": "S4D band, rates learnable (shipped)"
+   "label": "S4D table-readout diagnostic, rates learnable"
   },
   {
    "kind": "s4d_log_init",
@@ -482,7 +482,7 @@
      "loss": 0.0189107
     }
    ],
-   "label": "S4D band, rates frozen"
+   "label": "S4D table-readout diagnostic, rates frozen"
   },
   {
    "kind": "jiang_T100",
@@ -540,7 +540,7 @@
      "loss": 0.00149877
     }
    ],
-   "label": "Jiang band (rates fixed by construction)"
+   "label": "Jiang table-readout control, rates fixed"
   }
  ]
 }
