@@ -1,13 +1,13 @@
 import torch
 import torch.nn as nn
 import torch.optim as optim
+from torch.utils.data import DataLoader  # <-- ВОТ ЭТОТ ИМПОРТ БЫЛ ПРОПУЩЕН
 import time
 import numpy as np
 import os
 import matplotlib.pyplot as plt
 import copy
 from .models import SimpleCNN
-from .data import get_data_loaders
 from .optimizers import HonestFractionalMomentum, FastFractionalMomentum, fit_fast_to_honest
 
 def get_optimizer_memory(optimizer):
@@ -17,15 +17,26 @@ def get_optimizer_memory(optimizer):
         for k, v in state.items():
             if isinstance(v, torch.Tensor):
                 total_bytes += v.element_size() * v.nelement()
-            elif isinstance(v, list):
+            elif isinstance(v, list) or isinstance(v, tuple):
+                for item in v:
+                    if isinstance(item, torch.Tensor):
+                        total_bytes += item.element_size() * item.nelement()
+            # Учитываем deque (используется в HonestFractionalMomentum)
+            elif type(v).__name__ == 'deque':
                 for item in v:
                     if isinstance(item, torch.Tensor):
                         total_bytes += item.element_size() * item.nelement()
     return total_bytes / (1024 ** 2)
 
-def train_and_evaluate(optimizer_name, optimizer, model, trainloader, testloader, epochs=3):
+def train_and_evaluate(optimizer_name, optimizer, model, trainset, testset, seed, epochs=3, batch_size=64):
     criterion = nn.CrossEntropyLoss()
     history = {'loss': [], 'acc': []}
+    
+    # ЖЕСТКАЯ ФИКСАЦИЯ SEED ПЕРЕД СОЗДАНИЕМ DATALOADER
+    # Это гарантирует одинаковый порядок перемешивания (shuffle) для всех методов
+    torch.manual_seed(seed)
+    trainloader = DataLoader(trainset, batch_size=batch_size, shuffle=True)
+    testloader = DataLoader(testset, batch_size=batch_size, shuffle=False)
     
     for epoch in range(epochs):
         model.train()
@@ -56,8 +67,9 @@ def train_and_evaluate(optimizer_name, optimizer, model, trainloader, testloader
     mem = get_optimizer_memory(optimizer)
     return history, mem
 
-def run_experiment(optimizer_class, name, model, trainloader, testloader, **kwargs):
+def run_experiment(optimizer_class, name, model, trainset, testset, seed, **kwargs):
     model_copy = copy.deepcopy(model)
+    
     if name == "SGD":
         opt = optim.SGD(model_copy.parameters(), lr=kwargs['lr'], momentum=0.9)
     elif name == "Fast":
@@ -66,7 +78,7 @@ def run_experiment(optimizer_class, name, model, trainloader, testloader, **kwar
     else:
         opt = optimizer_class(model_copy.parameters(), lr=kwargs['lr'], alpha=kwargs['alpha'], history_size=kwargs['history_size'])
         
-    hist, mem = train_and_evaluate(name, opt, model_copy, trainloader, testloader, epochs=kwargs['epochs'])
+    hist, mem = train_and_evaluate(name, opt, model_copy, trainset, testset, seed, epochs=kwargs['epochs'])
     return hist, mem
 
 def plot_kernels(alpha, history_size, K, save_path='../results/kernels.png'):
@@ -91,6 +103,8 @@ def plot_kernels(alpha, history_size, K, save_path='../results/kernels.png'):
     plt.ylabel("Poids du gradient")
     plt.legend()
     plt.grid(True)
-    os.makedirs(os.path.dirname(save_path), exist_ok=True)
+    
+    # Создаем папку, если ее нет
+    os.makedirs(os.path.dirname(save_path) if os.path.dirname(save_path) else '.', exist_ok=True)
     plt.savefig(save_path)
     plt.close()
