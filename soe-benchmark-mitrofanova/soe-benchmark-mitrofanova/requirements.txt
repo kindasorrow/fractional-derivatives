@@ -1,3 +1,0 @@
-numpy>=1.26
-scipy>=1.15      # scipy.interpolate.AAA появился в 1.15
-matplotlib>=3.8
