@@ -119,8 +119,8 @@ C:\Noises
 ```bash
 pip install -r requirements.txt
 
-python run_experiment.py          # таблица, графики и wav-файлы
-python run_experiment.py --show   # то же + открыть графики
+python -m src.run_experiment          # таблица, графики и wav-файлы
+python -m src.run_experiment --show   # то же + открыть графики
 pytest                            # автотесты
 ```
 
