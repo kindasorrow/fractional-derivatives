@@ -128,11 +128,11 @@ pytest                            # автотесты
 
 | Файл | Содержимое |
 |:---|:---|
-| `results/table.txt` | таблица «целевое β — полученный наклон — время» |
-| `results/spectra.png` | спектры трёх методов для β = 0.5, 1, 1.5 |
-| `results/kellett.png` | сравнение с фильтром Келлетта |
-| `results/audio_spectra.png` | спектры аудиофайлов |
-| `data/*.wav` | 5 секунд, 44100 Гц: белый, розовый, броуновский |
+| [results/table.txt](results/table.txt) | таблица «целевое β — полученный наклон — время» |
+| [results/spectra.png](results/spectra.png) | спектры трёх методов для β = 0.5, 1, 1.5 |
+| [results/kellett.png](results/kellett.png) | сравнение с фильтром Келлетта |
+| [results/audio_spectra.png](results/audio_spectra.png) | спектры аудиофайлов |
+| [data/*.wav](data/*.wav) | 5 секунд, 44100 Гц: белый, розовый, броуновский |
 
 ---
 
