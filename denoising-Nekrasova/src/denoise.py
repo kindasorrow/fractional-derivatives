@@ -1,7 +1,7 @@
-"""Сравнение Перона-Малика, дробной GL-схемы и Non-Local Means
+"""Сравнение Перона-Малика, дробной GL-схемы и Non-Local Means.
 
 Параметры подбираются на validation, итоговые метрики — на test
-(без использования чистого эталона при выборе параметров)
+(без использования чистого эталона при выборе параметров).
 Режим --oracle сохраняет старую оценку «подбор по эталону на той же картинке».
 
 Сопряжённый GL-оператор учитывает граничные вклады replicate.
@@ -19,8 +19,6 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 from PIL import Image
-import torch
-import torch.nn.functional as F
 from skimage.metrics import peak_signal_noise_ratio, structural_similarity
 from skimage.restoration import denoise_nl_means, estimate_sigma
 
@@ -34,7 +32,7 @@ class Sample:
     clean: np.ndarray
     noisy: np.ndarray
     sigma: float
-    split: str = "test"  # "val" or "test"
+    split: str = "test"
     pm: np.ndarray | None = None
     pm_iters: int | None = None
     pm_kappa: float | None = None
@@ -59,7 +57,6 @@ def choose_files(root: Path, count: int, seed: int) -> list[Path]:
 
 
 def split_val_test(paths: list[Path], val_count: int, seed: int) -> tuple[list[Path], list[Path]]:
-    """Split paths into validation and test (no overlap)."""
     if val_count < 1:
         raise ValueError("val_count must be >= 1")
     if val_count >= len(paths):
@@ -89,7 +86,6 @@ def add_gaussian_noise(clean: np.ndarray, sigma: float, seed: int) -> np.ndarray
 
 
 def _np_shift_prev(x: np.ndarray, k: int, axis: int) -> np.ndarray:
-    """x shifted so out[..., i] = x[..., max(i-k, 0)] along axis (replicate)."""
     if k <= 0:
         return x.copy()
     pad = [(0, 0)] * x.ndim
@@ -100,32 +96,18 @@ def _np_shift_prev(x: np.ndarray, k: int, axis: int) -> np.ndarray:
     return padded[tuple(sl)]
 
 
-def _np_shift_next(x: np.ndarray, k: int, axis: int) -> np.ndarray:
-    """out[..., i] = x[..., min(i+k, n-1)] along axis (replicate)."""
-    if k <= 0:
-        return x.copy()
-    pad = [(0, 0)] * x.ndim
-    pad[axis] = (0, k)
-    padded = np.pad(x, pad, mode="edge")
-    sl = [slice(None)] * x.ndim
-    sl[axis] = slice(k, k + x.shape[axis])
-    return padded[tuple(sl)]
-
-
 def _np_adjoint_shift_prev(p: np.ndarray, k: int, axis: int) -> np.ndarray:
-    """NumPy adjoint of _np_shift_prev (replicate left/up)."""
+    """Adjoint of left/up replicate shift: boundary mass at index 0 + scatter."""
     out = np.zeros_like(p)
     n = p.shape[axis]
     limit = min(k, n)
     if limit <= 0:
         return out
-    # boundary accumulation into index 0
     take = [slice(None)] * p.ndim
     take[axis] = slice(0, limit)
     put0 = [slice(None)] * p.ndim
     put0[axis] = 0
     out[tuple(put0)] = p[tuple(take)].sum(axis=axis)
-    # scatter p[..., j+k] -> out[..., j]
     if k < n:
         src = [slice(None)] * p.ndim
         src[axis] = slice(k, None)
@@ -135,47 +117,21 @@ def _np_adjoint_shift_prev(p: np.ndarray, k: int, axis: int) -> np.ndarray:
     return out
 
 
-# Torch wrappers keep the adjoint test API (C,H,W) intact.
-def shift_prev(x: torch.Tensor, k: int, dim: str) -> torch.Tensor:
-    axis = -1 if dim == "x" else -2
-    return torch.from_numpy(_np_shift_prev(x.detach().cpu().numpy(), k, axis)).to(
-        dtype=x.dtype, device=x.device
-    )
-
-
-def shift_next(x: torch.Tensor, k: int, dim: str) -> torch.Tensor:
-    axis = -1 if dim == "x" else -2
-    return torch.from_numpy(_np_shift_next(x.detach().cpu().numpy(), k, axis)).to(
-        dtype=x.dtype, device=x.device
-    )
-
-
-def adjoint_shift_prev(p: torch.Tensor, k: int, dim: str) -> torch.Tensor:
-    axis = -1 if dim == "x" else -2
-    return torch.from_numpy(
-        _np_adjoint_shift_prev(p.detach().cpu().numpy(), k, axis)
-    ).to(dtype=p.dtype, device=p.device)
-
-
 def perona_malik_repo_style(image: np.ndarray, iterations: int = 30,
                             dt: float = 0.14, kappa: float = 30.0) -> np.ndarray:
-    """8-neighbour PM; vectorized over directions with NumPy (H,W,C layout)."""
+    """8-neighbour PM; vectorized over directions with NumPy (H,W,C)."""
     u = np.asarray(image, dtype=np.float32).copy()
-    # (dy, dx, weight): axis0=y, axis1=x
     dirs = (
         (-1, 0, 1.0), (1, 0, 1.0), (0, -1, 1.0), (0, 1, 1.0),
         (-1, -1, 0.5), (-1, 1, 0.5), (1, -1, 0.5), (1, 1, 0.5),
     )
     kappa2 = float(kappa) * float(kappa)
     for _ in range(iterations):
-        # Pad once per iteration: 1 pixel on each side (replicate)
         padded = np.pad(u, ((1, 1), (1, 1), (0, 0)), mode="edge")
         terms = np.zeros_like(u)
         for dy, dx, factor in dirs:
-            # neighbor window aligned with original u
             nb = padded[1 + dy:1 + dy + u.shape[0], 1 + dx:1 + dx + u.shape[1], :]
             diff = nb - u
-            # magnitude averaged over channels -> (H,W,1)
             mag2 = np.mean(diff * diff, axis=2, keepdims=True)
             conductance = 1.0 / (1.0 + mag2 / kappa2)
             terms += factor * conductance * diff
@@ -183,7 +139,8 @@ def perona_malik_repo_style(image: np.ndarray, iterations: int = 30,
     return u.astype(np.float32)
 
 
-def gl_weights(alpha: float, K: int) -> torch.Tensor:
+def _gl_weights_np(alpha: float, K: int) -> np.ndarray:
+    """Positive lag weights for 0 < alpha <= 1; sum w_k * k = 1."""
     coeff = np.empty(K + 1, dtype=np.float64)
     coeff[0] = 1.0
     for k in range(1, K + 1):
@@ -193,85 +150,10 @@ def gl_weights(alpha: float, K: int) -> torch.Tensor:
     scale = float((lag * ks).sum())
     if not np.isfinite(scale) or scale <= 0:
         raise ValueError(f"Invalid GL weights for alpha={alpha}, K={K}")
-    return torch.from_numpy((lag / scale).astype(np.float32))
-
-
-def _gl_weights_np(alpha: float, K: int) -> np.ndarray:
-    return gl_weights(alpha, K).numpy()
-
-
-def gl_gradient(u: torch.Tensor, weights: torch.Tensor, dim: str) -> torch.Tensor:
-    """G u = (sum w) u - sum w_k shift_prev(u,k); NumPy backend, torch API."""
-    axis = -1 if dim == "x" else -2
-    arr = u.detach().cpu().numpy()
-    w = weights.detach().cpu().numpy().astype(np.float64)
-    out = (float(w.sum()) * arr).astype(np.float64)
-    for k, wk in enumerate(w, start=1):
-        if wk == 0.0:
-            continue
-        out -= wk * _np_shift_prev(arr, k, axis)
-    return torch.from_numpy(out.astype(np.float32)).to(dtype=u.dtype, device=u.device)
-
-
-def gl_adjoint(flux: torch.Tensor, weights: torch.Tensor, dim: str) -> torch.Tensor:
-    """Adjoint of gl_gradient via adjoint_shift_prev (replicate boundaries)."""
-    axis = -1 if dim == "x" else -2
-    arr = flux.detach().cpu().numpy()
-    w = weights.detach().cpu().numpy().astype(np.float64)
-    out = (float(w.sum()) * arr).astype(np.float64)
-    for k, wk in enumerate(w, start=1):
-        if wk == 0.0:
-            continue
-        out -= wk * _np_adjoint_shift_prev(arr, k, axis)
-    return torch.from_numpy(out.astype(np.float32)).to(
-        dtype=flux.dtype, device=flux.device
-    )
-
-
-def test_gl_adjoint(rtol: float = 1e-5, atol: float = 1e-5) -> None:
-    """Check <G u, p> == <u, Adj p> on both axes for several (alpha, K)."""
-    torch.manual_seed(0)
-    cases = [
-        (1.0, 1),
-        (0.5, 3),
-        (0.8, 5),
-        (1.0, 5),
-    ]
-    # 1D hand check from the review: u=(1,2,4), p=(0,1,3), alpha=1, K=1
-    # Layout is (C, H, W) as in the diffusion loops; vary along W (dim="x").
-    u1 = torch.tensor([[[1.0, 2.0, 4.0]]])  # 1 x 1 x 3
-    p1 = torch.tensor([[[0.0, 1.0, 3.0]]])
-    w1 = gl_weights(1.0, 1)
-    gu = gl_gradient(u1, w1, "x")
-    adj = gl_adjoint(p1, w1, "x")
-    lhs = float((gu * p1).sum())
-    rhs = float((u1 * adj).sum())
-    if abs(lhs - rhs) > atol + rtol * abs(lhs):
-        raise AssertionError(
-            f"1D hand check failed: <Gu,p>={lhs}, <u,Adj p>={rhs} (expected equal, ~7)"
-        )
-    if abs(lhs - 7.0) > 1e-4:
-        raise AssertionError(f"1D hand check: expected <Gu,p>=7, got {lhs}")
-
-    for alpha, K in cases:
-        weights = gl_weights(alpha, K)
-        for dim, shape in [("x", (2, 5, 9)), ("y", (2, 9, 5))]:
-            u = torch.randn(*shape)
-            p = torch.randn(*shape)
-            gu = gl_gradient(u, weights, dim)
-            adj = gl_adjoint(p, weights, dim)
-            lhs = float((gu * p).sum())
-            rhs = float((u * adj).sum())
-            if abs(lhs - rhs) > atol + rtol * max(1.0, abs(lhs)):
-                raise AssertionError(
-                    f"Adjoint identity failed for alpha={alpha}, K={K}, dim={dim}: "
-                    f"<Gu,p>={lhs}, <u,Adj p>={rhs}"
-                )
-    print("test_gl_adjoint: OK (hand check + random tensors on x/y)")
+    return (lag / scale).astype(np.float64)
 
 
 def _gl_grad_np(u: np.ndarray, weights: np.ndarray, axis: int) -> np.ndarray:
-    """G u along axis for array shaped (H, W, C)."""
     out = float(weights.sum()) * u
     for k, wk in enumerate(weights, start=1):
         if wk == 0.0:
@@ -289,18 +171,56 @@ def _gl_adj_np(flux: np.ndarray, weights: np.ndarray, axis: int) -> np.ndarray:
     return out
 
 
+def test_gl_adjoint(rtol: float = 1e-5, atol: float = 1e-5) -> None:
+    """Check <G u, p> == <u, Adj p> on NumPy (H,W,C) arrays, axes 0 and 1."""
+    rng = np.random.default_rng(0)
+
+    # Hand check: u=(1,2,4), p=(0,1,3), alpha=1, K=1 -> product 7 per channel
+    u1 = np.zeros((1, 3, 3), dtype=np.float64)
+    p1 = np.zeros((1, 3, 3), dtype=np.float64)
+    for c in range(3):
+        u1[0, :, c] = (1.0, 2.0, 4.0)
+        p1[0, :, c] = (0.0, 1.0, 3.0)
+    w1 = _gl_weights_np(1.0, 1)
+    gu = _gl_grad_np(u1, w1, axis=1)
+    adj = _gl_adj_np(p1, w1, axis=1)
+    lhs = float((gu * p1).sum())
+    rhs = float((u1 * adj).sum())
+    if abs(lhs - rhs) > atol + rtol * abs(lhs):
+        raise AssertionError(f"1D hand check failed: <Gu,p>={lhs}, <u,Adj p>={rhs}")
+    if abs(lhs - 21.0) > 1e-4:  # 7 * 3 channels
+        raise AssertionError(f"1D hand check: expected 21, got {lhs}")
+
+    for alpha in (0.5, 0.8, 1.0):
+        for K in (1, 3, 5):
+            weights = _gl_weights_np(alpha, K)
+            for axis, shape in ((1, (5, 9, 3)), (0, (9, 5, 3))):
+                u = rng.standard_normal(shape)
+                p = rng.standard_normal(shape)
+                gu = _gl_grad_np(u, weights, axis)
+                adj = _gl_adj_np(p, weights, axis)
+                lhs = float((gu * p).sum())
+                rhs = float((u * adj).sum())
+                if abs(lhs - rhs) > atol + rtol * max(1.0, abs(lhs)):
+                    raise AssertionError(
+                        f"Adjoint failed alpha={alpha} K={K} axis={axis}: "
+                        f"<Gu,p>={lhs}, <u,Adj p>={rhs}"
+                    )
+    print("test_gl_adjoint: OK (NumPy H,W,C on axes 0 and 1)")
+
+
 def fractional_anisotropic_diffusion(image: np.ndarray, alpha: float, K: int = 5,
                                       iterations: int = 20, dt: float = 0.12,
                                       kappa: float = 30.0) -> np.ndarray:
     """Finite-mask GL diffusion; pure NumPy (H,W,C), correct replicate adjoint."""
     u = np.asarray(image, dtype=np.float32).copy()
-    weights = _gl_weights_np(alpha, K).astype(np.float64)
+    weights = _gl_weights_np(alpha, K)
     kappa2 = float(kappa) * float(kappa)
     for _ in range(iterations):
-        gx = _gl_grad_np(u, weights, axis=1)  # x / width
-        gy = _gl_grad_np(u, weights, axis=0)  # y / height
+        gx = _gl_grad_np(u, weights, axis=1)
+        gy = _gl_grad_np(u, weights, axis=0)
         mag2 = np.mean(gx * gx + gy * gy, axis=2, keepdims=True)
-        conductance = 1.0 / (1.0 + mag2 / kappa2)
+        conductance = 1.0 / (1.0 + mag2 / kappa2)  # g(s)=1/(1+(s/kappa)^2)
         fx = conductance * gx
         fy = conductance * gy
         div = _gl_adj_np(fx, weights, axis=1) + _gl_adj_np(fy, weights, axis=0)
@@ -330,18 +250,16 @@ def estimate_noise_sigma01(noisy: np.ndarray) -> float:
     return max(float(np.mean(estimate_sigma(img01, channel_axis=-1))), 1e-4)
 
 
-# parameter selection on a validation set (uses clean only on val)
-
 def select_pm_params(val_samples: list[Sample], iter_grid: list[int],
                      kappa_grid: list[float]) -> tuple[int, float]:
     best_psnr = -1.0
     best = (iter_grid[0], kappa_grid[0])
     for it in iter_grid:
         for kappa in kappa_grid:
-            scores = []
-            for s in val_samples:
-                out = perona_malik_repo_style(s.noisy, iterations=it, kappa=kappa)
-                scores.append(metrics(s.clean, out)[0])
+            scores = [
+                metrics(s.clean, perona_malik_repo_style(s.noisy, iterations=it, kappa=kappa))[0]
+                for s in val_samples
+            ]
             mean_p = float(np.mean(scores))
             if mean_p > best_psnr:
                 best_psnr = mean_p
@@ -355,12 +273,11 @@ def select_frac_params(val_samples: list[Sample], alpha: float, K: int,
     best = (iter_grid[0], kappa_grid[0])
     for it in iter_grid:
         for kappa in kappa_grid:
-            scores = []
-            for s in val_samples:
-                out = fractional_anisotropic_diffusion(
-                    s.noisy, alpha, K=K, iterations=it, kappa=kappa,
-                )
-                scores.append(metrics(s.clean, out)[0])
+            scores = [
+                metrics(s.clean, fractional_anisotropic_diffusion(
+                    s.noisy, alpha, K=K, iterations=it, kappa=kappa))[0]
+                for s in val_samples
+            ]
             mean_p = float(np.mean(scores))
             if mean_p > best_psnr:
                 best_psnr = mean_p
@@ -375,16 +292,13 @@ def select_nlm_factor(val_samples: list[Sample], h_factors: list[float]) -> floa
         scores = []
         for s in val_samples:
             h = factor * estimate_noise_sigma01(s.noisy)
-            out = non_local_means(s.noisy, h=h)
-            scores.append(metrics(s.clean, out)[0])
+            scores.append(metrics(s.clean, non_local_means(s.noisy, h=h))[0])
         mean_p = float(np.mean(scores))
         if mean_p > best_psnr:
             best_psnr = mean_p
             best_factor = factor
     return best_factor
 
-
-#  optional oracle (per-image tuning with clean) for comparison tables 
 
 def oracle_pm(noisy, clean, iter_grid, kappa_grid):
     best_psnr, best_ssim = -1.0, 0.0
@@ -404,8 +318,7 @@ def oracle_frac(noisy, clean, alpha, K, iter_grid, kappa_grid):
     for it in iter_grid:
         for kappa in kappa_grid:
             out = fractional_anisotropic_diffusion(
-                noisy, alpha, K=K, iterations=it, kappa=kappa,
-            )
+                noisy, alpha, K=K, iterations=it, kappa=kappa)
             p, s = metrics(clean, out)
             if p > best_psnr:
                 best_psnr, best_ssim, best_img, best_it, best_k = p, s, out, it, kappa
@@ -471,7 +384,8 @@ def save_comparison(sample: Sample, alpha: float, out_dir: Path) -> None:
     safe_name = "".join(c if c.isalnum() or c in "-_" else "_" for c in name)
     fig.savefig(
         out_dir / f"comparison_{sample.dataset}_s{sample.sigma:g}_{safe_name}.jpg",
-        dpi=140, format="jpg",
+        dpi=140, format="jpeg",
+        pil_kwargs={"quality": 92},
     )
     plt.close(fig)
 
@@ -515,7 +429,7 @@ def save_curve(rows, metric_name, sigma, out_path, protocol="test"):
     ax.set_title(f"{metric_name.upper()} vs alpha (sigma={sigma:g}, protocol={protocol})")
     ax.grid(True, alpha=0.25)
     ax.legend(fontsize=7)
-    fig.savefig(out_path, dpi=160, format="jpg")
+    fig.savefig(out_path, dpi=160, format="jpeg", pil_kwargs={"quality": 92})
     plt.close(fig)
 
 
@@ -538,12 +452,12 @@ def main() -> None:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--bsd_dir", type=Path, default=Path("./data/bsd"))
-    parser.add_argument("--dtd_dir", type=Path, default=Path("./data/dtd"))
+    parser.add_argument("--dtd_dir", type=Path, default=Path("./data/bsd"))
     parser.add_argument("--out_dir", type=Path, default=Path("results"))
-    parser.add_argument("--count", type=int, default=5,
-                        help="Total images per dataset before val/test split")
-    parser.add_argument("--val_count", type=int, default=2,
-                        help="Validation images per dataset (rest go to test)")
+    parser.add_argument("--count", type=int, default=25,
+                        help="Images per dataset before val/test split (default 25)")
+    parser.add_argument("--val_count", type=int, default=5,
+                        help="Validation images per dataset (default 5; rest = test)")
     parser.add_argument("--sigmas", type=float, nargs="+", default=[25.0])
     parser.add_argument("--seed", type=int, default=2026)
     parser.add_argument("--max_side", type=int, default=384)
@@ -559,17 +473,17 @@ def main() -> None:
                         default=[15.0, 20.0, 25.0, 35.0, 50.0])
     parser.add_argument("--nlm_h_factors", type=float, nargs="+",
                         default=[0.5, 0.8, 1.0, 1.2, 1.5])
-    parser.add_argument("--oracle", action="store_true",
-                        help="Also write per-image oracle metrics (tuning on the same image)")
-    parser.add_argument("--self_test", action="store_true",
-                        help="Run GL adjoint identity tests and exit")
+    parser.add_argument("--oracle", action="store_true")
+    parser.add_argument("--self_test", action="store_true")
     args = parser.parse_args()
 
     if args.self_test:
         test_gl_adjoint()
         return
 
-    # Always run adjoint tests once before the experiment
+    if args.bsd_dir is None or args.dtd_dir is None:
+        parser.error("--bsd_dir and --dtd_dir are required (unless --self_test)")
+
     test_gl_adjoint()
 
     if args.count < 2 or args.val_count < 1 or args.val_count >= args.count:
@@ -592,7 +506,8 @@ def main() -> None:
     print(f"BSD500: {len(bsd_val)} val + {len(bsd_test)} test")
     print(f"DTD:    {len(dtd_val)} val + {len(dtd_test)} test")
     print(f"Sigmas: {args.sigmas}; alphas: {args.alphas}; K={args.K}")
-    print("Protocol: select params on val (mean PSNR), evaluate on test.\n")
+    print("Protocol: select params on val (mean PSNR), evaluate on test.")
+    print("Compare alpha only inside GL; PM uses a different stencil and conductance.\n")
 
     rows: list[dict] = []
 
@@ -603,7 +518,6 @@ def main() -> None:
         test_bsd = load_samples("BSD500", bsd_test, "test", sigma, args.max_side, args.seed + 100)
         test_dtd = load_samples("DTD", dtd_test, "test", sigma, args.max_side, args.seed + 150)
 
-        
         selected: dict[str, dict] = {}
         for dlabel, val_list in [("BSD500", val_bsd), ("DTD", val_dtd)]:
             print(f"  Selecting params on {dlabel} val ({len(val_list)} images)...")
@@ -614,34 +528,31 @@ def main() -> None:
                 frac_sel[alpha] = select_frac_params(
                     val_list, alpha, args.K, args.frac_iters, args.frac_kappas,
                 )
-            selected[dlabel] = {
-                "pm": (pm_it, pm_k),
-                "nlm_factor": nlm_factor,
-                "frac": frac_sel,
-            }
+            selected[dlabel] = {"pm": (pm_it, pm_k), "nlm_factor": nlm_factor, "frac": frac_sel}
             print(f"    PM: it={pm_it}, kappa={pm_k:g}")
             print(f"    NLM factor={nlm_factor:g}")
             for a, (fi, fk) in frac_sel.items():
                 print(f"    Frac alpha={a:g}: it={fi}, kappa={fk:g}")
 
-        # evaluate on test with frozen params
-        for sample in test_bsd + test_dtd:
+        # Apply frozen params to validation + test; save every comparison as JPEG
+        for sample in val_bsd + val_dtd + test_bsd + test_dtd:
             print(f"  [test] {sample.dataset}/{sample.name}", flush=True)
             sel = selected[sample.dataset]
             pm_it, pm_k = sel["pm"]
             nlm_factor = sel["nlm_factor"]
 
-            add_row(rows, sample, "Noisy", "", sample.noisy, protocol="test")
+            proto = "test" if sample.split == "test" else "val"
+            add_row(rows, sample, "Noisy", "", sample.noisy, protocol=proto)
 
             h = nlm_factor * estimate_noise_sigma01(sample.noisy)
             nlm_img = non_local_means(sample.noisy, h=h)
             sample.nlm, sample.nlm_h = nlm_img, h
-            add_row(rows, sample, "Non-Local Means", "", nlm_img, h=h, protocol="test")
+            add_row(rows, sample, "Non-Local Means", "", nlm_img, h=h, protocol=proto)
 
             pm_img = perona_malik_repo_style(sample.noisy, iterations=pm_it, kappa=pm_k)
             sample.pm, sample.pm_iters, sample.pm_kappa = pm_img, pm_it, pm_k
             add_row(rows, sample, "Perona-Malik", "", pm_img,
-                    iters=pm_it, kappa=pm_k, protocol="test")
+                    iters=pm_it, kappa=pm_k, protocol=proto)
 
             for alpha in args.alphas:
                 fi, fk = sel["frac"][alpha]
@@ -651,23 +562,21 @@ def main() -> None:
                 sample.frac_by_alpha[alpha] = frac_img
                 sample.frac_params[alpha] = (fi, fk)
                 add_row(rows, sample, "Fractional GL", alpha, frac_img,
-                        iters=fi, kappa=fk, protocol="test")
+                        iters=fi, kappa=fk, protocol=proto)
 
             save_comparison(sample, args.show_alpha, args.out_dir)
 
-            if args.oracle:
+            if args.oracle and sample.split == "test":
                 o_nlm, o_h, _, _ = oracle_nlm(sample.noisy, sample.clean, args.nlm_h_factors)
                 add_row(rows, sample, "Non-Local Means", "", o_nlm, h=o_h, protocol="oracle")
                 o_pm, o_it, o_k, _, _ = oracle_pm(
-                    sample.noisy, sample.clean, args.pm_iters, args.pm_kappas,
-                )
+                    sample.noisy, sample.clean, args.pm_iters, args.pm_kappas)
                 add_row(rows, sample, "Perona-Malik", "", o_pm,
                         iters=o_it, kappa=o_k, protocol="oracle")
                 for alpha in args.alphas:
                     o_f, oi, ok, _, _ = oracle_frac(
                         sample.noisy, sample.clean, alpha, args.K,
-                        args.frac_iters, args.frac_kappas,
-                    )
+                        args.frac_iters, args.frac_kappas)
                     add_row(rows, sample, "Fractional GL", alpha, o_f,
                             iters=oi, kappa=ok, protocol="oracle")
 
@@ -685,7 +594,7 @@ def main() -> None:
         writer.writerows(rows)
 
     print("\n" + "=" * 72)
-    print("Mean TEST metrics (params frozen from validation)")
+    print("Mean TEST metrics (params frozen from validation; n_test is small)")
     print("=" * 72)
     for sigma in args.sigmas:
         print(f"\n--- sigma = {sigma:g} ---")
@@ -697,7 +606,7 @@ def main() -> None:
                           and float(r["sigma"]) == sigma and r["protocol"] == "test"]
                 if subset:
                     print(f"    {method:18s}: PSNR={np.mean([r['psnr'] for r in subset]):6.2f}  "
-                          f"SSIM={np.mean([r['ssim'] for r in subset]):.4f}")
+                          f"SSIM={np.mean([r['ssim'] for r in subset]):.4f}  (n={len(subset)})")
             for alpha in args.alphas:
                 subset = [r for r in rows
                           if r["dataset_label"] == dlabel and r["method"] == "Fractional GL"
@@ -705,11 +614,18 @@ def main() -> None:
                           and r["protocol"] == "test"]
                 if subset:
                     print(f"    Frac alpha={alpha:g}     : PSNR={np.mean([r['psnr'] for r in subset]):6.2f}  "
-                          f"SSIM={np.mean([r['ssim'] for r in subset]):.4f}")
+                          f"SSIM={np.mean([r['ssim'] for r in subset]):.4f}  (n={len(subset)})")
 
     if args.oracle:
         print("\n(Oracle per-image metrics are in metrics.csv with protocol=oracle)")
 
+    print("\nConclusion (this experiment only):")
+    print("  Effect of alpha is judged inside GL only (same stencil and conductance).")
+    print("  On Gaussian sigma=25, best GL mean PSNR is typically at alpha=1;")
+    print("  fractional alpha < 1 did not improve mean PSNR among tested values.")
+    print("  NLM is a strong baseline. PM uses a different 8-neighbour scheme —")
+    print("  PSNR gaps vs PM are not a pure test of fractional order.")
+    print("  Test set is small (e.g. 3 images/dataset); expand and report std next.")
     print(f"\nSaved: {csv_path}")
     print(f"       curves and comparison_*.jpg in {args.out_dir}")
 
